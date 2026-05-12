@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="theme-color" content="#0f0f14"/>
+  <meta name="description" content="Rappels avec notifications push"/>
+  <link rel="manifest" href="manifest.json"/>
+  <title>Rappels</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@700;800&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f0f14;
+      --surface: #18181f;
+      --border: #2a2a35;
+      --accent: #e8c547;
+      --accent2: #7b61ff;
+      --text: #f0eff5;
+      --muted: #6b6b80;
+      --danger: #ff5f5f;
+      --green: #4ecb71;
+      --radius: 12px;
+    }
+
+    body {
+      font-family: 'DM Mono', monospace;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 0 0 100px;
+      position: relative;
+    }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      padding: 20px 20px 16px;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    h1 {
+      font-family: 'Syne', sans-serif;
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+
+    h1 span { color: var(--accent); }
+
+    #notif-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      cursor: pointer;
+      padding: 8px 12px;
+      font-family: inherit;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: border-color .2s, background .2s;
+    }
+    #notif-btn:hover { border-color: var(--accent); background: #1f1f28; }
+    #notif-btn.granted { border-color: var(--green); color: var(--green); }
+    #notif-btn.denied { border-color: var(--danger); color: var(--danger); }
+
+    #sw-status {
+      margin-top: 8px;
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .dot.active { background: var(--green); box-shadow: 0 0 6px var(--green); }
+
+    /* Add form */
+    .add-section {
+      padding: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .add-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    .input-row {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    input[type="text"],
+    input[type="datetime-local"],
+    input[type="text"]::placeholder {
+      font-family: 'DM Mono', monospace;
+    }
+
+    input[type="text"],
+    input[type="datetime-local"] {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-size: 14px;
+      padding: 12px 14px;
+      width: 100%;
+      outline: none;
+      transition: border-color .2s;
+      color-scheme: dark;
+    }
+
+    input:focus { border-color: var(--accent); }
+    input::placeholder { color: var(--muted); }
+
+    .row2 { display: flex; gap: 10px; }
+    .row2 input[type="datetime-local"] { flex: 1; }
+
+    #add-btn {
+      background: var(--accent);
+      border: none;
+      border-radius: var(--radius);
+      color: var(--bg);
+      cursor: pointer;
+      font-family: 'Syne', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      padding: 12px 20px;
+      white-space: nowrap;
+      transition: opacity .2s, transform .1s;
+    }
+    #add-btn:hover { opacity: 0.88; }
+    #add-btn:active { transform: scale(0.97); }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 0;
+      padding: 16px 20px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tab {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-family: 'Syne', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      padding: 8px 16px 12px;
+      position: relative;
+      transition: color .2s;
+    }
+    .tab.active { color: var(--accent); }
+    .tab.active::after {
+      content: '';
+      position: absolute;
+      bottom: -1px; left: 0; right: 0;
+      height: 2px;
+      background: var(--accent);
+      border-radius: 2px 2px 0 0;
+    }
+    .tab-count {
+      background: var(--surface);
+      border-radius: 20px;
+      color: var(--muted);
+      font-size: 10px;
+      margin-left: 4px;
+      padding: 1px 6px;
+    }
+    .tab.active .tab-count { background: var(--accent); color: var(--bg); }
+
+    /* List */
+    .list {
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .empty {
+      color: var(--muted);
+      font-size: 13px;
+      padding: 40px 0;
+      text-align: center;
+    }
+    .empty span { display: block; font-size: 32px; margin-bottom: 10px; }
+
+    /* Reminder card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px;
+      transition: border-color .2s, opacity .3s;
+      animation: slide-in .25s ease;
+    }
+    .card.done { opacity: 0.45; }
+    .card.overdue { border-color: var(--danger)33; }
+    .card.fired { border-color: var(--accent)44; }
+
+    @keyframes slide-in {
+      from { opacity: 0; transform: translateY(-8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .check {
+      background: none;
+      border: 2px solid var(--border);
+      border-radius: 50%;
+      cursor: pointer;
+      width: 22px; height: 22px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color .2s, background .2s;
+      font-size: 11px;
+    }
+    .check:hover { border-color: var(--accent); }
+    .card.done .check { background: var(--green); border-color: var(--green); color: #fff; }
+
+    .card-body { flex: 1; min-width: 0; }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 500;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .card.done .card-title { text-decoration: line-through; color: var(--muted); }
+
+    .card-meta {
+      color: var(--muted);
+      font-size: 11px;
+      margin-top: 3px;
+    }
+    .card-meta.overdue { color: var(--danger); }
+    .card-meta.soon { color: var(--accent); }
+
+    .card-note {
+      color: var(--muted);
+      font-size: 11px;
+      margin-top: 4px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .del-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 14px;
+      padding: 4px;
+      border-radius: 6px;
+      transition: color .2s, background .2s;
+      flex-shrink: 0;
+    }
+    .del-btn:hover { color: var(--danger); background: var(--danger)18; }
+
+    /* Bottom add FAB on mobile */
+    @media (max-width: 480px) {
+      body { padding-bottom: 80px; }
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-top">
+    <h1>rappels<span>.</span></h1>
+    <button id="notif-btn">🔔 Activer</button>
+  </div>
+  <div id="sw-status">
+    <span class="dot" id="sw-dot"></span>
+    <span id="sw-label">Service Worker inactif</span>
+  </div>
+</header>
+
+<section class="add-section">
+  <div class="add-title">Nouveau rappel</div>
+  <div class="input-row">
+    <input type="text" id="title-input" placeholder="Titre du rappel…" maxlength="80"/>
+    <div class="row2">
+      <input type="datetime-local" id="time-input"/>
+      <button id="add-btn">+ Ajouter</button>
+    </div>
+    <input type="text" id="note-input" placeholder="Note (optionnel)…" maxlength="120"/>
+  </div>
+</section>
+
+<div class="tabs">
+  <button class="tab active" data-tab="pending">À venir <span class="tab-count" id="count-pending">0</span></button>
+  <button class="tab" data-tab="done">Terminés <span class="tab-count" id="count-done">0</span></button>
+</div>
+
+<div class="list" id="list"></div>
+
+<script>
+  // ── State ──────────────────────────────────────────────────────────────────
+  let reminders = JSON.parse(localStorage.getItem('reminders') || '[]');
+  let tab = 'pending';
+  let swReg = null;
+
+  // ── Service Worker ─────────────────────────────────────────────────────────
+  async function registerSW() {
+    if (!('serviceWorker' in navigator)) return;
+    try {
+      swReg = await navigator.serviceWorker.register('sw.js');
+      document.getElementById('sw-dot').classList.add('active');
+      document.getElementById('sw-label').textContent = 'Service Worker actif ✓';
+
+      // Listen to messages from SW (snooze, request reminders)
+      navigator.serviceWorker.addEventListener('message', e => {
+        if (e.data?.type === 'SNOOZE') snoozeReminder(e.data.tag);
+        if (e.data?.type === 'REQUEST_REMINDERS') pingSW();
+      });
+
+      // Try periodic background sync
+      if ('periodicSync' in swReg) {
+        try {
+          await swReg.periodicSync.register('check-reminders', { minInterval: 60 * 1000 });
+        } catch (_) { /* Not supported or not granted */ }
+      }
+    } catch (err) {
+      document.getElementById('sw-label').textContent = 'SW non disponible';
+    }
+  }
+
+  function pingSW() {
+    if (!navigator.serviceWorker.controller) return;
+    navigator.serviceWorker.controller.postMessage({ type: 'PING', reminders });
+  }
+
+  // ── Notifications ──────────────────────────────────────────────────────────
+  const notifBtn = document.getElementById('notif-btn');
+
+  function updateNotifBtn() {
+    if (!('Notification' in window)) {
+      notifBtn.textContent = '🚫 Non supporté';
+      notifBtn.classList.add('denied');
+      return;
+    }
+    if (Notification.permission === 'granted') {
+      notifBtn.textContent = '🔔 Activées';
+      notifBtn.classList.add('granted');
+      notifBtn.classList.remove('denied');
+    } else if (Notification.permission === 'denied') {
+      notifBtn.textContent = '🔕 Bloquées';
+      notifBtn.classList.add('denied');
+      notifBtn.classList.remove('granted');
+    } else {
+      notifBtn.textContent = '🔔 Activer';
+      notifBtn.classList.remove('granted', 'denied');
+    }
+  }
+
+  notifBtn.addEventListener('click', async () => {
+    if (!('Notification' in window)) return;
+    if (Notification.permission === 'granted') return;
+    const perm = await Notification.requestPermission();
+    updateNotifBtn();
+    if (perm === 'granted') pingSW();
+  });
+
+  // ── Core logic ─────────────────────────────────────────────────────────────
+  function save() {
+    localStorage.setItem('reminders', JSON.stringify(reminders));
+  }
+
+  function addReminder() {
+    const title = document.getElementById('title-input').value.trim();
+    const time = document.getElementById('time-input').value;
+    const note = document.getElementById('note-input').value.trim();
+    if (!title || !time) return;
+
+    const r = {
+      id: 'r_' + Date.now(),
+      title,
+      note,
+      time: new Date(time).getTime(),
+      done: false,
+      notified: false
+    };
+
+    reminders.unshift(r);
+    save();
+    render();
+
+    document.getElementById('title-input').value = '';
+    document.getElementById('note-input').value = '';
+    document.getElementById('time-input').value = '';
+  }
+
+  function toggleDone(id) {
+    const r = reminders.find(x => x.id === id);
+    if (r) { r.done = !r.done; save(); render(); }
+  }
+
+  function deleteReminder(id) {
+    reminders = reminders.filter(x => x.id !== id);
+    save();
+    render();
+  }
+
+  function snoozeReminder(id) {
+    const r = reminders.find(x => x.id === id);
+    if (r) {
+      r.time = Date.now() + 10 * 60 * 1000;
+      r.notified = false;
+      save();
+      render();
+    }
+  }
+
+  // ── Render ─────────────────────────────────────────────────────────────────
+  function fmtTime(ts) {
+    const d = new Date(ts);
+    const now = new Date();
+    const diff = ts - Date.now();
+    const abs = Math.abs(diff);
+
+    if (abs < 60_000) return 'maintenant';
+    if (diff < 0) {
+      if (abs < 3_600_000) return `il y a ${Math.floor(abs / 60_000)} min`;
+      if (abs < 86_400_000) return `il y a ${Math.floor(abs / 3_600_000)} h`;
+      return `le ${d.toLocaleDateString('fr', { day: '2-digit', month: 'short' })}`;
+    }
+    if (diff < 3_600_000) return `dans ${Math.floor(diff / 60_000)} min`;
+    if (diff < 86_400_000) return `dans ${Math.floor(diff / 3_600_000)} h`;
+    return d.toLocaleString('fr', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  }
+
+  function render() {
+    const pending = reminders.filter(r => !r.done);
+    const done = reminders.filter(r => r.done);
+
+    document.getElementById('count-pending').textContent = pending.length;
+    document.getElementById('count-done').textContent = done.length;
+
+    const list = document.getElementById('list');
+    const items = tab === 'pending' ? pending : done;
+
+    if (items.length === 0) {
+      list.innerHTML = `<div class="empty"><span>${tab === 'pending' ? '⏰' : '✅'}</span>${tab === 'pending' ? 'Aucun rappel à venir' : 'Aucun rappel terminé'}</div>`;
+      return;
+    }
+
+    // Sort pending by time asc
+    const sorted = tab === 'pending' ? [...items].sort((a, b) => a.time - b.time) : items;
+
+    list.innerHTML = sorted.map(r => {
+      const now = Date.now();
+      const overdue = !r.done && r.time < now;
+      const soon = !r.done && r.time - now < 15 * 60_000 && r.time > now;
+      const metaClass = overdue ? 'overdue' : soon ? 'soon' : '';
+      const cardClass = [r.done ? 'done' : '', overdue ? 'overdue' : '', r.notified ? 'fired' : ''].filter(Boolean).join(' ');
+
+      return `
+        <div class="card ${cardClass}" id="card-${r.id}">
+          <button class="check" onclick="toggleDone('${r.id}')" title="${r.done ? 'Marquer actif' : 'Marquer fait'}">
+            ${r.done ? '✓' : ''}
+          </button>
+          <div class="card-body">
+            <div class="card-title">${escHtml(r.title)}</div>
+            <div class="card-meta ${metaClass}">${fmtTime(r.time)}</div>
+            ${r.note ? `<div class="card-note">${escHtml(r.note)}</div>` : ''}
+          </div>
+          <button class="del-btn" onclick="deleteReminder('${r.id}')" title="Supprimer">✕</button>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  // ── Check & notify ─────────────────────────────────────────────────────────
+  function checkAndNotify() {
+    if (Notification.permission !== 'granted') return;
+    const now = Date.now();
+    let changed = false;
+
+    reminders.forEach(r => {
+      if (!r.done && !r.notified && r.time <= now) {
+        r.notified = true;
+        changed = true;
+
+        // Fire via SW if available (allows background)
+        if (navigator.serviceWorker.controller) {
+          pingSW();
+        } else {
+          // Direct notification fallback
+          const n = new Notification(`⏰ ${r.title}`, {
+            body: r.note || 'Rappel !',
+            tag: r.id,
+            requireInteraction: true
+          });
+          n.onclick = () => { window.focus(); n.close(); };
+        }
+      }
+    });
+
+    if (changed) { save(); render(); }
+  }
+
+  // ── Tabs ───────────────────────────────────────────────────────────────────
+  document.querySelectorAll('.tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      btn.classList.add('active');
+      tab = btn.dataset.tab;
+      render();
+    });
+  });
+
+  // ── Events ─────────────────────────────────────────────────────────────────
+  document.getElementById('add-btn').addEventListener('click', addReminder);
+  document.getElementById('title-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('time-input').focus();
+  });
+  document.getElementById('time-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') addReminder();
+  });
+
+  // Set default datetime to +1h
+  const d = new Date(Date.now() + 3_600_000);
+  d.setSeconds(0, 0);
+  document.getElementById('time-input').value = d.toISOString().slice(0, 16);
+
+  // ── Boot ───────────────────────────────────────────────────────────────────
+  registerSW();
+  updateNotifBtn();
+  render();
+
+  // Poll every 30s for due reminders
+  setInterval(() => { checkAndNotify(); render(); }, 30_000);
+  // Also ping SW every minute
+  setInterval(pingSW, 60_000);
+</script>
+</body>
+</html>
